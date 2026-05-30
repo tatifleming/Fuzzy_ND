@@ -1,0 +1,62 @@
+!pip install scikit-fuzzy
+
+import numpy as np
+import pandas as pd
+import skfuzzy as fuzz
+from skfuzzy import control as ctrl
+
+x_extr_br = np.arange(0,100,0.1)
+x_extr_euro = np.arange(0,100,0.1)
+x_op_reg = np.arange(0,100,0.1)
+x_risco = np.arange(0,3,0.1)
+
+extr_br = ctrl.Antecedent(x_extr_br, 'extr_br') # VARIÁVEL LINGUÍSTICA
+extr_euro = ctrl.Antecedent(x_extr_euro, 'extr_euro') # VARIÁVEL LINGUÍSTICA
+op_reg = ctrl.Antecedent(x_op_reg, 'op_reg') # VARIÁVEL LINGUÍSTICA
+risco = ctrl.Consequent(x_risco, 'risco') # SAÍDA
+
+extr_br['baixo'] = fuzz.zmf(x_extr_br,0,25)
+extr_br['medio'] = fuzz.trimf(x_extr_br,[15,35,51]) #zona
+extr_br['alto'] = fuzz.smf(x_extr_br,30,100)
+
+extr_euro['medio_baixo'] = fuzz.trimf(x_extr_euro,[0,15,25]) #pico
+extr_euro['medio_alto'] = fuzz.trimf(x_extr_euro,[20,50,100]) #pico
+
+op_reg['medio_baixo'] = fuzz.trimf(x_op_reg, [0,15,35]) #zona
+op_reg['medio_alto'] = fuzz.trimf(x_op_reg, [25,50,100]) # zona
+
+risco['baixo']=fuzz.zmf(x_risco,0,3)
+risco['alto']=fuzz.smf(x_risco,0.7,3)
+
+extr_br.view()
+extr_euro.view()
+op_reg.view()
+risco.view()
+
+rule1 = ctrl.Rule(extr_br['baixo'] & extr_euro['medio_baixo'] & op_reg['medio_baixo'], risco['baixo'])
+rule2 = ctrl.Rule(extr_br['baixo'] & extr_euro['medio_baixo'] & op_reg['medio_alto'], risco['baixo'])
+rule3 = ctrl.Rule(extr_br['baixo'] & extr_euro['medio_alto'] & op_reg['medio_baixo'], risco['baixo'])
+rule4 = ctrl.Rule(extr_br['baixo'] & extr_euro['medio_alto'] & op_reg['medio_alto'], risco['alto'])
+rule5 = ctrl.Rule(extr_br['medio'] & extr_euro['medio_baixo'] & op_reg['medio_baixo'], risco['baixo'])
+rule6 = ctrl.Rule(extr_br['medio'] & extr_euro['medio_baixo'] & op_reg['medio_alto'], risco['alto'])
+rule7 = ctrl.Rule(extr_br['medio'] & extr_euro['medio_alto'] & op_reg['medio_baixo'], risco['alto'])
+rule8 = ctrl.Rule(extr_br['medio'] & extr_euro['medio_alto'] & op_reg['medio_alto'], risco['alto'])
+rule9 = ctrl.Rule(extr_br['alto'] & extr_euro['medio_baixo'] & op_reg['medio_baixo'], risco['baixo'])
+rule10 = ctrl.Rule(extr_br['alto'] & extr_euro['medio_baixo'] & op_reg['medio_alto'], risco['alto'])
+rule11 = ctrl.Rule(extr_br['alto'] & extr_euro['medio_alto'] & op_reg['medio_baixo'], risco['alto'])
+rule12 = ctrl.Rule(extr_br['alto'] & extr_euro['medio_alto'] & op_reg['medio_alto'], risco['alto'])
+
+SE_ctrl = ctrl.ControlSystem([rule1,rule2,rule3,rule4,rule5,rule6,rule7,rule8,rule9,rule10,rule11,rule12])
+SE = ctrl.ControlSystemSimulation(SE_ctrl)
+
+SE.input['extr_br'] = 20
+SE.input['extr_euro'] = 26
+SE.input['op_reg'] = 30
+SE.compute()
+print(SE.output['risco'])
+risco.view(sim=SE)
+
+SE.compute()
+RESULT= SE.output['risco']
+print("Pertinência no Baixo: \t" + str(fuzz.interp_membership(risco.universe, risco['baixo'].mf, RESULT)))
+print("Pertinência no Alto: \t" + str(fuzz.interp_membership(risco.universe, risco['alto'].mf, RESULT)))
